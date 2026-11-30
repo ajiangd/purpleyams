@@ -1,0 +1,91 @@
+{% extends "base.html" %}{% import "_ui.html" as ui with context %}
+{% block title %}Explore{% endblock %}
+{% block body_class %}explore-page{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+{% endblock %}
+{% block nav_extra %}
+<div class="campus-seg" role="radiogroup" aria-label="Campus">
+  {% for cp in campuses %}
+    <label><input type="radio" name="campus" value="{{ cp.CampusID }}" form="filters" {% if args.get('campus') == cp.CampusID|string %}checked{% endif %}>{{ ui.icon('map-pin') }} {{ 'Main Campus' if 'Washington' in cp.Name else cp.Name|short_campus }}</label>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block page %}
+<main class="bleed">
+  <form id="filters" method="get" action="{{ url_for('explore') }}" class="explore-head">
+    <div class="top">
+      <div>
+        <h1>Good coffee. A little closer.</h1>
+        <p>Find your next neighborhood favorite, one little detour at a time.</p>
+      </div>
+      <div class="searchbox">{{ ui.icon('search') }}<input type="search" name="q" value="{{ args.get('q','') }}" placeholder="A café, a drink, or a good flat white…" aria-label="Search cafés, drinks or food"></div>
+    </div>
+    <div class="chips">
+      <button type="button" class="chip" id="near-me" aria-pressed="false">{{ ui.icon('locate') }} Near me</button>
+      <label class="chip"><input type="checkbox" name="open" value="1" {% if args.get('open') %}checked{% endif %}>Open now</label>
+      <label class="chip"><input type="checkbox" name="work" value="1" {% if args.get('work') %}checked{% endif %}>{{ ui.icon('laptop') }} Great for work</label>
+      <label class="chip"><input type="checkbox" name="vegan" value="1" {% if args.get('vegan') %}checked{% endif %}>{{ ui.icon('leaf') }} Vegan food</label>
+      <span class="sep"></span>
+      <button type="button" class="chip" id="more-toggle" aria-expanded="false" aria-controls="more">{{ ui.icon('sliders') }} All filters</button>
+      <div class="right">
+        <div class="view-seg" role="group" aria-label="View">
+          <button type="button" data-view="map" class="on">{{ ui.icon('map') }} Map</button>
+          <button type="button" data-view="list">{{ ui.icon('list') }} List</button>
+        </div>
+      </div>
+    </div>
+    <div class="more-filters" id="more">
+      <label>Sort by
+        <select name="sort">
+          {% for v, label in [('rating','Top rated'),('price','Cheapest drinks'),('seats','Most seats'),('reviews','Most reviewed'),('name','Name A–Z')] %}
+            <option value="{{ v }}" {% if args.get('sort') == v %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Rating
+        <select name="min_rating">
+          <option value="">Any rating</option>
+          {% for r in ['3','4','4.5'] %}<option value="{{ r }}" {% if args.get('min_rating') == r %}selected{% endif %}>{{ r }}+ stars</option>{% endfor %}
+        </select>
+      </label>
+      <label>Drink price
+        <select name="max_price">
+          <option value="">Any price</option>
+          {% for p in ['4','4.5','5'] %}<option value="{{ p }}" {% if args.get('max_price') == p %}selected{% endif %}>Drinks from ${{ p }} or less</option>{% endfor %}
+        </select>
+      </label>
+      <div class="checks">
+        <label class="check"><input type="checkbox" name="wifi" value="1" {% if args.get('wifi') %}checked{% endif %}> Wi-Fi</label>
+        <label class="check"><input type="checkbox" name="outlets" value="1" {% if args.get('outlets') %}checked{% endif %}> Outlets</label>
+      </div>
+      <a id="export" class="btn ghost small" href="{{ url_for('explore_export', **args) }}">{{ ui.icon('download', 'sm') }} Export CSV</a>
+    </div>
+    <noscript><button class="btn small" style="margin-top:12px">Apply filters</button></noscript>
+  </form>
+
+  <section id="map-view" class="map-wrap" aria-label="Map of cafés">
+    <div id="map"></div>
+    <div class="map-count"><span class="dot"></span><b data-count>{{ cafes|length }} cafés</b> <span class="muted" id="count-note">· around campus</span></div>
+    <div class="map-legend"><span>{{ ui.icon('coffee') }} Cafés</span><span><i class="dot"></i> Selected</span><span class="muted">Pick a pin. Find your spot.</span></div>
+    <aside id="detail" class="detail" aria-live="polite"></aside>
+  </section>
+
+  <section id="list-view" class="list-wrap hidden">
+    <p class="muted" data-count>{{ cafes|length }} cafés</p>
+    <div id="results" class="grid">{% for c in cafes %}{{ ui.card(c) }}{% else %}<p class="empty">No cafés match those filters.</p>{% endfor %}</div>
+  </section>
+</main>
+<script id="cafes-data" type="application/json">{{ cafes|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  window.YAMS = {
+    sprite: "{{ url_for('static', filename='icons.svg') }}",
+    loggedIn: {{ 'true' if me else 'false' }},
+    csrf: "{{ csrf_token() }}",
+  };
+</script>
+<script src="{{ url_for('static', filename='explore.js') }}"></script>
+{% endblock %}

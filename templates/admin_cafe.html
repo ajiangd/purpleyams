@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% import "_ui.html" as ui with context %}
+{% block title %}Edit {{ c.Name }}{% endblock %}
+{% block body_class %}page-lav{% endblock %}
+{% block content %}
+<a href="{{ url_for('cafe', cafe_id=c.CafeID) }}" class="back">{{ ui.icon('arrow-left', 'sm') }} Back to café</a>
+<span class="eyebrow">Admin</span>
+<h1 class="display">Edit {{ c.Name }}</h1>
+<form method="post" class="panel stack" style="max-width:640px;margin-top:20px">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <label>Rating (0–5)<input name="rating" value="{{ c.Rating if c.Rating is not none else '' }}" inputmode="decimal"></label>
+  <label>Operating hours<input name="hours" value="{{ c.OperatingHrs or '' }}" maxlength="255" placeholder="7:00 AM - 8:00 PM"></label>
+  <label>Seats<input name="seats" type="number" min="0" value="{{ c.NumSeats or '' }}"></label>
+  <label class="check"><input type="checkbox" name="wifi" {% if c.Wifi %}checked{% endif %}> Wi-Fi</label>
+  <label class="check"><input type="checkbox" name="outlets" {% if c.Outlets %}checked{% endif %}> Outlets</label>
+  <h2 style="font-size:1.2rem;margin-top:8px">Menu prices</h2>
+  {% for d in drinks %}<label>{{ d.Size }} {{ d.Temperature }} {{ d.Flavor }} {{ d.Type }}<input name="drink_{{ d.DrinkID }}" value="{{ d.Price }}" inputmode="decimal"></label>{% endfor %}
+  {% for f in food %}<label>{{ f.Name }}<input name="food_{{ f.FoodID }}" value="{{ f.Price }}" inputmode="decimal"></label>{% endfor %}
+  <button class="btn">Save changes</button>
+</form>
+{% endblock %}

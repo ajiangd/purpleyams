@@ -1,0 +1,69 @@
+{% import "_ui.html" as ui with context %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Find your perfect cup{% endblock %} · PurpleYAMS</title>
+  <link rel="icon" href="{{ url_for('static', filename='logo.png') }}" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700;800&family=Italiana&family=Lora:ital@0;1&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% set ep = request.endpoint %}
+{% block header %}
+<header class="nav">
+  <a class="brand" href="{{ url_for('home') }}">
+    <span class="brand-mark"><img src="{{ url_for('static', filename='logo.png') }}" alt=""></span>
+    PurpleYAMS
+  </a>
+  <nav class="nav-links" aria-label="Main">
+    <a href="{{ url_for('explore') }}" class="{{ 'active' if ep in ('explore', 'cafe') }}">Explore</a>
+    <a href="{{ url_for('saved') }}" class="{{ 'active' if ep == 'saved' }}">Saved</a>
+    <a href="{{ url_for('about') }}" class="{{ 'active' if ep == 'about' }}">About</a>
+  </nav>
+  <div class="nav-right">
+    {% block nav_extra %}{% endblock %}
+    {% if me %}
+      <details class="menu">
+        <summary>
+          <span class="avatar">{{ initials(me.name) }}</span>
+          <span>{{ me.name.split()[0] }}</span>{% if me.is_admin %}<span class="pill">admin</span>{% endif %}
+          {{ ui.icon('chevron-down') }}
+        </summary>
+        <div class="menu-pop">
+          <a href="{{ url_for('profile') }}">{{ ui.icon('user') }} Your profile</a>
+          <a href="{{ url_for('saved') }}">{{ ui.icon('bookmark') }} Saved cafés</a>
+          <a href="{{ url_for('people') }}">{{ ui.icon('users') }} Find people</a>
+          <hr>
+          <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button>{{ ui.icon('log-out') }} Log out</button>
+          </form>
+        </div>
+      </details>
+    {% else %}
+      <a class="btn ghost small" href="{{ url_for('login') }}">Log in</a>
+      <a class="btn small" href="{{ url_for('signup') }}">Sign up</a>
+    {% endif %}
+  </div>
+</header>
+{% endblock %}
+{% with msgs = get_flashed_messages(with_categories=true) %}
+  {% if msgs %}<div class="flash-wrap">{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}</div>{% endif %}
+{% endwith %}
+{% block page %}
+<main>{% block content %}{% endblock %}</main>
+{% endblock %}
+<script>
+  // Close the account menu when clicking elsewhere.
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  });
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

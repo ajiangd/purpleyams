@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% import "_ui.html" as ui with context %}
+{% block title %}About{% endblock %}
+{% block body_class %}page-lav{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Your all-in-one map for sips</span>
+    <h1 class="display">About Purple YAMS</h1>
+    <p class="lede" style="max-width:720px">Purple YAMS helps NYU students find cafés near Washington Square and Tandon that fit their budget and study needs. Save the ones you want to try, log your visits, keep a list of favorites, and follow friends to see where they've been.</p>
+  </div>
+  <a class="btn" href="{{ url_for('explore') }}">Start exploring</a>
+</div>
+<div class="about-stats">
+  <div><b>{{ stats.cafes }}</b><span class="muted">cafés mapped</span></div>
+  <div><b>{{ stats.reviews }}</b><span class="muted">reviews</span></div>
+  <div><b>{{ stats.people }}</b><span class="muted">sippers</span></div>
+</div>
+<div class="about-feats">
+  <div><span class="ico">{{ ui.icon('wifi') }}</span><h3>Study-ready</h3><p>Filter by Wi-Fi, outlets and seating to find a spot to work.</p></div>
+  <div><span class="ico">{{ ui.icon('coffee') }}</span><h3>Menus and prices</h3><p>Search by drink or food and compare what a cup costs.</p></div>
+  <div><span class="ico">{{ ui.icon('heart') }}</span><h3>Your lists</h3><p>Want to try, visited and favorites, all in one place.</p></div>
+</div>
+{% endblock %}

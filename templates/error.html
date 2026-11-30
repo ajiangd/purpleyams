@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}{{ code }}{% endblock %}
+{% block body_class %}page-lav{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:640px;margin:40px auto;text-align:center">
+  <h1 class="display">{{ code }}</h1>
+  <p class="lede">{{ message }}</p>
+  <p style="margin-top:24px"><a class="btn" href="{{ url_for('home') }}">Go home</a></p>
+</section>
+{% endblock %}

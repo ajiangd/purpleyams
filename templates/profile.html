@@ -1,0 +1,107 @@
+{% extends "base.html" %}{% import "_ui.html" as ui with context %}
+{% block title %}{{ user.Name }}{% endblock %}
+{% block body_class %}page-mint{% endblock %}
+{% block content %}
+<div class="profile-top">
+  <div class="who">
+    <h1>{{ user.Name }}</h1>
+    {% if own %}<span class="muted">{{ email }}</span>
+    {% else %}
+      <form method="post" action="{{ url_for('unfollow' if i_follow else 'follow', customer_id=user.CustomerID) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn small {% if i_follow %}ghost{% else %}deep{% endif %}">{{ 'Unfollow' if i_follow else 'Follow' }}</button>
+      </form>
+    {% endif %}
+  </div>
+  <a class="big-stat" href="#followers"><b>Followers</b><span>{{ stats.followers }}</span></a>
+  <a class="big-stat" href="#following"><b>Following</b><span>{{ stats.following }}</span></a>
+</div>
+
+<div class="stat-boxes">
+  <div class="stat-box"><span>Saved cafes</span><b>{{ stats.saved }}</b></div>
+  <div class="stat-box"><span>Reviews</span><b>{{ reviews|length }}</b></div>
+</div>
+
+<div class="profile-grid">
+  <aside>
+    <section class="box">
+      <h2>Preferred amenities</h2>
+      {% set blurbs = {'wifi': 'Wi-Fi at', 'outlet': 'Outlets at', 'leaf': 'Vegan food at', 'seat': '30+ seats at'} %}
+      {% for ico, label, n in amenities if n %}
+        <div class="amenity"><span class="ico">{{ ui.icon('power' if ico == 'outlet' else ('users' if ico == 'seat' else ico)) }}</span>
+          <div><b>{{ label }}</b><small>{{ blurbs[ico] }} {{ n }} of {{ 'your' if own else 'their' }} {{ stats.saved }} saved café{{ '' if stats.saved == 1 else 's' }}</small></div></div>
+      {% else %}
+        <p class="muted">Save a few cafés and the amenities {{ 'you' if own else 'they' }} like will show up here.</p>
+      {% endfor %}
+    </section>
+
+    {% if own %}
+    <div class="profile-actions">
+      <button class="btn ghost small" type="button" data-toggle="settings">Settings</button>
+      <button class="btn deep" type="button" data-toggle="settings" data-focus="name">Edit profile</button>
+    </div>
+    <div id="settings" class="settings">
+      <form method="post" action="{{ url_for('profile_name') }}" class="stack box">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <h2 style="margin:0">Edit profile</h2>
+        <label>Display name<input id="name" name="name" value="{{ user.Name }}" maxlength="100" required></label>
+        <button class="btn deep small">Save name</button>
+      </form>
+      <form method="post" action="{{ url_for('profile_password') }}" class="stack box">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <h2 style="margin:0">Change password</h2>
+        <label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
+        <label>New password<input type="password" name="new" minlength="8" autocomplete="new-password" required></label>
+        <label>Confirm new password<input type="password" name="confirm" minlength="8" autocomplete="new-password" required></label>
+        <button class="btn deep small">Change password</button>
+      </form>
+      <form method="post" action="{{ url_for('profile_delete') }}" class="stack box danger-zone" onsubmit="return confirm('Delete your account and all your saved cafés, reviews and follows? This cannot be undone.')">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <h2 style="margin:0">Delete account</h2>
+        <label>Enter your password to confirm<input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="btn danger small">Delete my account</button>
+      </form>
+    </div>
+    {% endif %}
+  </aside>
+
+  <div>
+    <section class="box">
+      <div class="box-head"><h2>Saved cafes</h2>{% if own %}<a href="{{ url_for('saved') }}">View all</a>{% endif %}</div>
+      <div class="mini-grid">{% for c in recent %}{{ ui.mini_small(c) }}{% else %}<p class="muted">No saved cafés yet.</p>{% endfor %}</div>
+    </section>
+
+    <section class="box">
+      <h2>Reviews</h2>
+      {% for r in reviews %}
+        <div class="review-item"><a href="{{ url_for('cafe', cafe_id=r.CafeID) }}">{{ r.Name }}</a><p>{{ r.ReviewDescription or 'Visited, no written review.' }}</p></div>
+      {% else %}<p class="muted">No reviews yet.</p>{% endfor %}
+    </section>
+
+    <div class="two">
+      <section class="box" id="followers">
+        <h2>Followers</h2>
+        <ul class="people-list">{% for p in followers %}
+          <li><span class="avatar mint">{{ initials(p.Name) }}</span><span class="grow"><a href="{{ url_for('user_profile', customer_id=p.CustomerID) }}">{{ p.Name }}</a><small>since {{ p.FollowDate.strftime('%b %-d, %Y') }}</small></span></li>
+        {% else %}<li class="muted">None yet</li>{% endfor %}</ul>
+      </section>
+      <section class="box" id="following">
+        <h2>Following</h2>
+        <ul class="people-list">{% for p in following %}
+          <li><span class="avatar mint">{{ initials(p.Name) }}</span><span class="grow"><a href="{{ url_for('user_profile', customer_id=p.CustomerID) }}">{{ p.Name }}</a><small>since {{ p.FollowDate.strftime('%b %-d, %Y') }}</small></span></li>
+        {% else %}<li class="muted">Not following anyone. <a href="{{ url_for('people') }}">Find people</a></li>{% endfor %}</ul>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => {
+    const panel = document.getElementById(b.dataset.toggle);
+    const opening = !panel.classList.contains('open') || b.dataset.focus;
+    panel.classList.toggle('open', !!opening);
+    if (opening && b.dataset.focus) document.getElementById(b.dataset.focus).focus();
+  }));
+</script>
+{% endblock %}

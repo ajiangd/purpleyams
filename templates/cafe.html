@@ -1,0 +1,107 @@
+{% extends "base.html" %}{% import "_ui.html" as ui with context %}
+{% block title %}{{ c.Name }}{% endblock %}
+{% block body_class %}page-lav{% endblock %}
+{% block content %}
+{% macro post(endpoint, label, cls="btn ghost small", ico=None) -%}
+<form method="post" action="{{ url_for(endpoint, cafe_id=c.CafeID) }}" class="inline">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <button class="{{ cls }}">{% if ico %}{{ ui.icon(ico, 'sm') }}{% endif %} {{ label }}</button>
+</form>
+{%- endmacro %}
+
+<a href="{{ url_for('explore') }}" class="back">{{ ui.icon('arrow-left', 'sm') }} Back to Explore</a>
+<section class="panel cafe-top">
+  {{ ui.photo(c) }}
+  <div>
+    <span class="eyebrow">Café · {{ c.CampusName|short_campus }}</span>
+    <h1>{{ c.Name }}</h1>
+    <div class="cafe-meta">
+      {% if c.Rating is not none %}{{ ui.icon('star') }} <b>{{ '%.1f'|format(c.Rating|float) }}</b>{% else %}No rating yet{% endif %}
+      <span>({{ c.ReviewCount }} review{{ '' if c.ReviewCount == 1 else 's' }})</span>
+      {% if c.MinDrinkPrice is not none %}<span>· Drinks from ${{ '%.2f'|format(c.MinDrinkPrice|float) }}</span>{% endif %}
+    </div>
+    <div class="chips2">
+      <span class="{{ '' if c.Wifi else 'off' }}">{{ ui.icon('wifi', 'sm') }} {{ 'Wi-Fi' if c.Wifi else 'No Wi-Fi' }}</span>
+      <span class="{{ '' if c.Outlets else 'off' }}">{{ ui.icon('power', 'sm') }} {{ 'Outlets' if c.Outlets else 'No outlets' }}</span>
+      <span>{{ ui.icon('seat', 'sm') }} {{ c.NumSeats }} seats</span>
+      {% if c.HasVegan %}<span>{{ ui.icon('leaf', 'sm') }} Vegan food</span>{% endif %}
+    </div>
+    <div class="cafe-info">
+      <div>{{ ui.icon('clock') }}{% if c.OpenNow is not none %}<span class="{{ 'open-yes' if c.OpenNow else 'open-no' }}">{{ 'Open now' if c.OpenNow else 'Closed' }}</span><span class="muted">· {{ c.HoursNote }} ({{ c.OperatingHrs }})</span>{% else %}{{ c.OperatingHrs }}{% endif %}</div>
+      <div>{{ ui.icon('map-pin') }} {{ c.Address }}</div>
+    </div>
+    <div class="actions">
+      {% if not me %}
+        <a class="btn deep small" href="{{ url_for('login', next=request.path) }}">Log in to save this café</a>
+      {% elif status.visited %}
+        <span class="pill ok">{{ ui.icon('check-circle', 'sm') }} Visited {{ status.visited_on.strftime('%b %-d, %Y') if status.visited_on else '' }}</span>
+        {% if status.fav %}{{ post('fav_remove', 'Favorite', 'btn small', 'heart') }}
+        {% else %}{{ post('fav_add', 'Add to favorites', ico='heart') }}{% endif %}
+        {{ post('visit_remove', 'Remove visit') }}
+      {% else %}
+        {% if status.want %}{{ post('want_remove', 'On your want-to-try list', 'btn small', 'bookmark') }}
+        {% else %}{{ post('want_add', 'Want to try', 'btn small', 'bookmark') }}{% endif %}
+      {% endif %}
+      <a class="btn ghost small" href="https://www.google.com/maps/dir/?api=1&destination={{ (c.Name ~ ', ' ~ c.Address)|urlencode }}" target="_blank" rel="noopener">{{ ui.icon('navigation', 'sm') }} Get directions</a>
+      {% if me and me.is_admin %}<a class="btn ghost small" href="{{ url_for('admin_cafe', cafe_id=c.CafeID) }}">{{ ui.icon('pencil', 'sm') }} Edit café</a>{% endif %}
+    </div>
+  </div>
+</section>
+
+<div class="cafe-grid">
+  <section class="panel">
+    <h2>Menu</h2>
+    <div class="menu-group">
+      <h3>Drinks</h3>
+      {% for d in drinks %}
+        <div class="menu-row"><span class="name">{{ d.Flavor if d.Flavor and d.Flavor != 'None' }} {{ d.Type }}<small>{{ d.Temperature }} · {{ d.Size }}</small></span><span class="price">${{ d.Price }}</span></div>
+      {% else %}<p class="muted">No drinks listed.</p>{% endfor %}
+    </div>
+    <div class="menu-group">
+      <h3>Food</h3>
+      {% for f in food %}
+        <div class="menu-row"><span class="name">{{ f.Name }}{% if f.Vegan %}<small>Vegan</small>{% elif f.Vegetarian %}<small>Vegetarian</small>{% endif %}</span><span class="price">${{ f.Price }}</span></div>
+      {% else %}<p class="muted">No food listed.</p>{% endfor %}
+    </div>
+  </section>
+
+  <div>
+    {% if me and not status.visited %}
+    <section class="panel">
+      <h2>Been here? Log your visit</h2>
+      <form method="post" action="{{ url_for('visit_add', cafe_id=c.CafeID) }}" class="stack">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label>Date visited<input type="date" name="date" value="{{ today }}" max="{{ today }}" required></label>
+        <label>Your review <span class="muted" style="font-weight:400">(optional)</span><textarea name="review" rows="3" maxlength="2000" placeholder="How was it?">{{ status.my_review or '' }}</textarea></label>
+        <button class="btn small">Mark as visited</button>
+      </form>
+    </section>
+    {% elif me and status.has_review %}
+    <section class="panel">
+      <h2>Your review</h2>
+      <form method="post" action="{{ url_for('review_update', cafe_id=c.CafeID) }}" class="stack">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <textarea name="review" rows="3" maxlength="2000" aria-label="Your review">{{ status.my_review or '' }}</textarea>
+        <button class="btn small">Save review</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+      <h2>Reviews <span class="count">{{ reviews|length }}</span></h2>
+      {% for r in reviews %}
+        <div class="review-item">
+          <div class="row-between">
+            <a href="{{ url_for('user_profile', customer_id=r.CustomerID) }}">{{ r.Name }}</a>
+            {% if me and (me.id == r.CustomerID or me.is_admin) %}
+              <form method="post" action="{{ url_for('review_delete', review_id=r.ReviewID) }}" class="inline" onsubmit="return confirm('Delete this review?')">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="link danger">Delete</button></form>
+            {% endif %}
+          </div>
+          <p>{{ r.ReviewDescription or 'Visited, no written review.' }}</p>
+        </div>
+      {% else %}<p class="muted">No reviews yet.</p>{% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

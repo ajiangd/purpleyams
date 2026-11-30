@@ -1,0 +1,74 @@
+{# Shared pieces used by every page. Import with: {% import "_ui.html" as ui with context %} #}
+
+{% macro icon(name, cls="") -%}
+<svg class="i {{ cls }}" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#{{ name }}"/></svg>
+{%- endmacro %}
+
+{# A café photo from static/img/cafes/<CafeID>.jpg, or a soft placeholder. #}
+{% macro photo(c, cls="") -%}
+{% set src = (c.Photo if c.Photo is defined else None) or cafe_photo(c.CafeID) %}
+{% if src %}<div class="photo {{ cls }}" style="background-image:url('{{ src }}')" role="img" aria-label="{{ c.Name }}"></div>
+{% else %}<div class="photo ph {{ cls }}" role="img" aria-label="{{ c.Name }}">{{ icon('coffee') }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro city(c) %}{{ c.Address.split(', ')[1] if c.Address and ', ' in c.Address else c.CampusName }}{% endmacro %}
+
+{# Saved-page card (also the Explore list view). #}
+{% macro card(c) -%}
+{% set lists = (c.List or '').split(', ') %}
+<a class="card" href="{{ url_for('cafe', cafe_id=c.CafeID) }}">
+  {{ photo(c) }}
+  <div class="badges">
+    {% if 'Visited' in lists %}<span class="badge">{{ icon('check-circle', 'sm') }} Visited</span>
+    {% elif 'Want to try' in lists %}<span class="badge">{{ icon('bookmark', 'sm') }} Want to try</span>
+    {% else %}<span></span>{% endif %}
+    {% if 'Favorite' in lists %}<span class="badge fav">{{ icon('heart', 'sm') }} Favorite</span>
+    {% elif c.List %}<span class="badge heart">{{ icon('heart', 'sm') }}</span>{% endif %}
+  </div>
+  <div class="card-body">
+    <div class="card-title"><h3>{{ c.Name }}</h3>
+      {% if c.Rating is not none %}<span class="rating">{{ icon('star', 'sm') }} {{ '%.1f'|format(c.Rating|float) }}</span>{% endif %}</div>
+    <div class="where">{{ icon('map-pin', 'sm') }} {{ city(c) }}, {{ c.CampusName|short_campus }}</div>
+    <div class="tags">
+      {% if c.Wifi and c.Outlets %}<span class="tag">Work-friendly</span>{% elif c.Wifi %}<span class="tag">Wi-Fi</span>{% endif %}
+      {% if c.HasVegan %}<span class="tag">Vegan bites</span>{% endif %}
+      {% if c.MinDrinkPrice is not none %}<span class="tag">Drinks from ${{ '%.2f'|format(c.MinDrinkPrice|float) }}</span>{% endif %}
+      {% if c.OpenNow %}<span class="tag">Open now</span>{% endif %}
+    </div>
+    <div class="card-foot">
+      <span>{% if c.SavedOn %}{{ 'Visited' if 'Visited' in lists else 'Saved' }} {{ c.SavedOn.strftime('%b %-d') }}{% if c.MyReview %} · {{ c.MyReview }}{% endif %}{% else %}{{ c.HoursNote or c.OperatingHrs }}{% endif %}</span>
+      {{ icon('arrow-up-right') }}
+    </div>
+  </div>
+</a>
+{%- endmacro %}
+
+{# Home "Popular Near You" card: photo, name, green amenity icons. #}
+{% macro mini(c) -%}
+<a class="mini" href="{{ url_for('cafe', cafe_id=c.CafeID) }}">
+  {{ photo(c) }}
+  <div class="body">
+    <h3>{{ c.Name }}</h3>
+    <div class="amen">
+      {% if c.Wifi %}<span>{{ icon('wifi', 'sm') }} WiFi</span>{% endif %}
+      {% if c.Outlets %}<span>{{ icon('power', 'sm') }} Power</span>{% endif %}
+      <span>{{ icon('coffee', 'sm') }} Coffee</span>
+      {% if (c.NumSeats or 0) >= 30 %}<span>{{ icon('users', 'sm') }} Seating</span>{% endif %}
+    </div>
+  </div>
+</a>
+{%- endmacro %}
+
+{# Profile "Saved cafes" card: photo, name, "WiFi • Coffee • Power". #}
+{% macro mini_small(c) -%}
+{% set bits = [] %}
+{% if c.Wifi %}{% set _ = bits.append('WiFi') %}{% endif %}
+{% set _ = bits.append('Coffee') %}
+{% if c.Outlets %}{% set _ = bits.append('Power') %}{% endif %}
+{% if (c.NumSeats or 0) >= 30 %}{% set _ = bits.append('Seating') %}{% endif %}
+{% if c.HasVegan %}{% set _ = bits.append('Vegan') %}{% endif %}
+<a class="mini small" href="{{ url_for('cafe', cafe_id=c.CafeID) }}">
+  {{ photo(c) }}
+  <div class="body"><h3>{{ c.Name }}</h3><div class="dots">{{ bits|join(' • ') }}</div></div>
+</a>
+{%- endmacro %}

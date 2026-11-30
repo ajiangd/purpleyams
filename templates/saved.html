@@ -1,0 +1,53 @@
+{% extends "base.html" %}{% import "_ui.html" as ui with context %}
+{% block title %}Saved{% endblock %}
+{% block body_class %}page-lav{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Your all-in-one map for sips</span>
+    <h1 class="display">Your saved cafés</h1>
+    <p class="lede">The places you've loved, and the sips still on your list.</p>
+  </div>
+  <a class="btn" href="{{ url_for('explore') }}">{{ ui.icon('plus', 'lg') }} Discover cafés</a>
+</div>
+
+<section class="panel">
+  <div class="tabs">
+    {% for key, label, ico in [('all','All saved','bookmark'),('visited','Visited','check-circle'),('want','Want to try','coffee'),('favorites','Favorites','heart')] %}
+      <a class="tab {% if tab == key %}active{% endif %}" href="{{ url_for('saved', tab=key, q=q or None, sort=sort) }}">{{ ui.icon(ico) }} {{ label }} <span class="count">{{ counts[key] }}</span></a>
+    {% endfor %}
+    <span class="aside">Just for you · Private collection</span>
+  </div>
+
+  <form method="get" class="toolbar">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <div class="searchbox">{{ ui.icon('search') }}<input type="search" name="q" value="{{ q }}" placeholder="Search your saved cafés" aria-label="Search your saved cafés"></div>
+    <div class="actions">
+      <label class="sortby">Sort by:
+        <select name="sort" onchange="this.form.submit()">
+          <option value="recent" {% if sort=='recent' %}selected{% endif %}>Recently saved</option>
+          <option value="name" {% if sort=='name' %}selected{% endif %}>Name A–Z</option>
+          <option value="rating" {% if sort=='rating' %}selected{% endif %}>Top rated</option>
+        </select>
+      </label>
+      <div class="icon-seg" aria-label="View">
+        <span class="on" title="Grid view">{{ ui.icon('grid', 'lg') }}</span>
+        <a href="{{ url_for('explore') }}" title="See cafés on the map" aria-label="See cafés on the map">{{ ui.icon('map', 'lg') }}</a>
+      </div>
+      <div class="export">
+        <a class="btn ghost small" href="{{ url_for('saved_export', fmt='csv', tab=tab) }}">{{ ui.icon('download', 'sm') }} CSV</a>
+        <a class="btn ghost small" href="{{ url_for('saved_export', fmt='json', tab=tab) }}">{{ ui.icon('download', 'sm') }} JSON</a>
+      </div>
+    </div>
+  </form>
+
+  <div class="grid">{% for c in rows %}{{ ui.card(c) }}{% else %}
+    <p class="empty">Nothing here yet. <a href="{{ url_for('explore') }}">Find a café to save.</a></p>
+  {% endfor %}</div>
+
+  <div class="panel-foot">
+    <span>{{ rows|length }} café{{ '' if rows|length == 1 else 's' }}, countless good sips.</span>
+    <a href="{{ url_for('explore') }}">Find your next favorite {{ ui.icon('arrow-right') }}</a>
+  </div>
+</section>
+{% endblock %}

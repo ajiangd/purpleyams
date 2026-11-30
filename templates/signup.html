@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% import "_ui.html" as ui with context %}
+{% block title %}Sign up{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block header %}{% endblock %}
+{% block page %}
+<main class="bleed auth-page">
+  <div class="auth-hero">
+    <a class="brand-mark" href="{{ url_for('home') }}" aria-label="PurpleYAMS home"><img src="{{ url_for('static', filename='logo.png') }}" alt=""></a>
+    <div>
+      <h1>Welcome to Purple YAMS!</h1>
+      <p>Create an account to start Your All-in-one Map for Sips.</p>
+    </div>
+  </div>
+  <section class="auth-card">
+    <h2>Sign Up</h2>
+    <p class="sub">Enter your details below to create your account.</p>
+    <form method="post">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label for="name">Name
+        <div class="field">{{ ui.icon('user') }}<input id="name" name="name" placeholder="Your name" value="{{ name or '' }}" maxlength="100" autocomplete="name" required autofocus></div>
+      </label>
+      <label for="email">Email
+        <div class="field">{{ ui.icon('mail') }}<input id="email" type="email" name="email" placeholder="Email address" value="{{ email or '' }}" autocomplete="email" required></div>
+      </label>
+      <label for="password">Password
+        <div class="field">{{ ui.icon('lock') }}<input id="password" type="password" name="password" placeholder="At least 8 characters" minlength="8" autocomplete="new-password" required>
+          <button type="button" class="peek" aria-label="Show password" data-peek="password">{{ ui.icon('eye', 'lg') }}</button></div>
+      </label>
+      <label for="confirm">Confirm password
+        <div class="field">{{ ui.icon('lock') }}<input id="confirm" type="password" name="confirm" placeholder="Enter password again" minlength="8" autocomplete="new-password" required></div>
+      </label>
+      <button class="btn wide">Create Account</button>
+    </form>
+    <div class="auth-foot">
+      <span>Already have an account?</span>
+      <a href="{{ url_for('login') }}">Sign in {{ ui.icon('arrow-right', 'lg') }}</a>
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll('[data-peek]').forEach((b) => b.addEventListener('click', () => {
+    const input = document.getElementById(b.dataset.peek);
+    input.type = input.type === 'password' ? 'text' : 'password';
+  }));
+</script>
+{% endblock %}
