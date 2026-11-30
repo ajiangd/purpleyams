@@ -717,7 +717,7 @@ def people():
     params = [me, me]
     if q:
         sql += " AND c.Name LIKE %s"; params.append(f"%{q}%")
-    sql += " ORDER BY followers DESC, c.Name"
+    sql += " ORDER BY SUBSTRING_INDEX(c.Name, ' ', -1), c.Name"   # A to Z by last name
     return render_template("people.html", people=query(sql, params), q=q)
 
 
