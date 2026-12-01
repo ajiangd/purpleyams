@@ -1,25 +1,14 @@
--- =====================================================================
--- YAMSmazing Cafes - Milestone 4 migration
--- Run AFTER 01_schema_and_data.sql, as an admin user (e.g. root).
--- Adds the integrity rules, triggers, view and stored procedure the app uses.
--- Safe to re-run.
--- =====================================================================
 USE yamsmazing_cafes;
 
--- 1) Let MySQL generate new IDs for sign-ups (safe under concurrent sign-ups).
 SET FOREIGN_KEY_CHECKS = 0;
 ALTER TABLE Customer MODIFY CustomerID INT NOT NULL AUTO_INCREMENT;
 ALTER TABLE Login    MODIFY LoginID    INT NOT NULL AUTO_INCREMENT;
 SET FOREIGN_KEY_CHECKS = 1;
 
--- 2) Clean up data that breaks the business rules.
---    Review 12 is an exact duplicate of review 11.
 DELETE FROM Review WHERE ReviewID = 12;
---    A visited cafe cannot also be on that customer's want-to-try list.
 DELETE w FROM WantToTry w
 JOIN Visited v ON v.CustomerID = w.CustomerID AND v.CafeID = w.CafeID;
 
--- 3) Constraints (dropped first so the script can be re-run).
 DROP PROCEDURE IF EXISTS _drop_if_exists;
 DELIMITER //
 CREATE PROCEDURE _drop_if_exists()
@@ -45,19 +34,16 @@ DELIMITER ;
 CALL _drop_if_exists();
 DROP PROCEDURE _drop_if_exists;
 
-ALTER TABLE Login  ADD CONSTRAINT uq_login_email          UNIQUE (Email);        -- one account per email
-ALTER TABLE Login  ADD CONSTRAINT uq_login_customer       UNIQUE (CustomerID);   -- one login per customer
-ALTER TABLE Review ADD CONSTRAINT uq_review_cafe_customer UNIQUE (CafeID, CustomerID); -- one review per cafe per customer
-ALTER TABLE Follow ADD CONSTRAINT CheckNoSelfFollow       CHECK (FollowerID <> FollowingID); -- cannot follow yourself
+ALTER TABLE Login  ADD CONSTRAINT uq_login_email          UNIQUE (Email);
+ALTER TABLE Login  ADD CONSTRAINT uq_login_customer       UNIQUE (CustomerID);
+ALTER TABLE Review ADD CONSTRAINT uq_review_cafe_customer UNIQUE (CafeID, CustomerID);
+ALTER TABLE Follow ADD CONSTRAINT CheckNoSelfFollow       CHECK (FollowerID <> FollowingID);
 
--- 4) Triggers that enforce the business rules.
---    (RemoveFromWantToTry from Milestone 3 already exists: visiting a cafe removes it from WantToTry.)
 DROP TRIGGER IF EXISTS BlockWantToTryIfVisited;
 DROP TRIGGER IF EXISTS RequireVisitBeforeFavorite;
 DROP TRIGGER IF EXISTS RemoveFavoriteWhenUnvisited;
 
 DELIMITER //
--- A cafe the customer already visited cannot be added to WantToTry.
 CREATE TRIGGER BlockWantToTryIfVisited
 BEFORE INSERT ON WantToTry
 FOR EACH ROW
@@ -69,7 +55,6 @@ BEGIN
   END IF;
 END //
 
--- A cafe can be saved as a favorite only if the customer visited it.
 CREATE TRIGGER RequireVisitBeforeFavorite
 BEFORE INSERT ON VisitedFavorites
 FOR EACH ROW
@@ -81,7 +66,6 @@ BEGIN
   END IF;
 END //
 
--- Un-marking a visit also removes the cafe from favorites.
 CREATE TRIGGER RemoveFavoriteWhenUnvisited
 AFTER DELETE ON Visited
 FOR EACH ROW
@@ -91,7 +75,6 @@ BEGIN
 END //
 DELIMITER ;
 
--- 5) View used by the Explore and Home pages.
 CREATE OR REPLACE VIEW CafeOverview AS
 SELECT c.CafeID,
        c.CampusID,
@@ -111,8 +94,6 @@ SELECT c.CafeID,
 FROM Cafes c
 LEFT JOIN Campus cp ON cp.CampusID = c.CampusID;
 
--- 6) Stored procedure: delete an account and all of its data in one transaction.
---    The app's database user may EXECUTE this but has no DELETE privilege on Customer/Login.
 DROP PROCEDURE IF EXISTS DeleteCustomerAccount;
 DELIMITER //
 CREATE PROCEDURE DeleteCustomerAccount(IN p_customer_id INT)

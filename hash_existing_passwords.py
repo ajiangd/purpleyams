@@ -1,10 +1,3 @@
-"""One-time: replace the plaintext sample passwords in Login with hashes.
-
-Run once after 02_migration.sql, with an account that can UPDATE Login.Password
-(the yams_web app account can). Rows that are already hashed are skipped.
-
-    python hash_existing_passwords.py
-"""
 import os
 
 import pymysql

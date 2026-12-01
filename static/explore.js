@@ -1,5 +1,3 @@
-// Explore page: a map of cafés plus a list view. Every filter change re-queries
-// /api/cafes and redraws the pins, the list and the counts without reloading.
 (function () {
   const form = document.getElementById('filters');
   const results = document.getElementById('results');
@@ -17,7 +15,6 @@
   let selected = null, timer = null, seq = 0, me = null, near = false;
   let view = new URLSearchParams(location.search).get('view') === 'list' ? 'list' : 'map';
 
-  // Escape text from the database before putting it in HTML (prevents XSS).
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = (name, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="${SPRITE}#${name}"/></svg>`;
@@ -96,7 +93,6 @@
       </div>`;
   }
 
-  // ---------------------------------------------------------------- map
   let map = null, pins = null, youLayer = null;
   const markers = new Map();
   if (window.L) {
@@ -113,7 +109,7 @@
     map.on('click', () => select(null));
     map.on('zoomend moveend', placeLabels);
   } else {
-    view = 'list';   // map library couldn't load (offline?): fall back to the list
+    view = 'list';
   }
 
   function pinIcon(c) {
@@ -125,7 +121,6 @@
     });
   }
 
-  // Show as many name labels as fit without overlapping; best-rated cafés get theirs first.
   function placeLabels() {
     if (!map) return;
     const placed = [];
@@ -182,7 +177,6 @@
     setTimeout(placeLabels, 0);
   }
 
-  // ---------------------------------------------------------------- views + filters
   function setView(v) {
     view = v;
     mapView.classList.toggle('hidden', v !== 'map');
@@ -216,7 +210,7 @@
     const params = cleanParams();
     const mine = ++seq;
     const res = await fetch('/api/cafes?' + params.toString());
-    if (mine !== seq || !res.ok) return;   // ignore out-of-order responses
+    if (mine !== seq || !res.ok) return;
     all = await res.json();
     exportLink.href = '/explore/export.csv?' + params.toString();
     syncUrl(params);
@@ -234,7 +228,7 @@
     if (!navigator.geolocation) { me = null; return setNear(true); }
     navigator.geolocation.getCurrentPosition(
       (pos) => { me = [pos.coords.latitude, pos.coords.longitude]; setNear(true); },
-      () => { me = null; setNear(true); },   // location blocked: measure from campus instead
+      () => { me = null; setNear(true); },
       { timeout: 6000, maximumAge: 60000 });
   });
 
@@ -243,7 +237,6 @@
     if (e.target.type === 'search') { clearTimeout(timer); timer = setTimeout(refresh, 250); }
   });
   form.addEventListener('submit', (e) => { e.preventDefault(); refresh(); });
-  // The campus switch lives in the top bar; it belongs to the form via form="filters".
   document.querySelectorAll('input[form="filters"]').forEach((el) => el.addEventListener('change', refresh));
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
   const more = document.getElementById('more'), moreBtn = document.getElementById('more-toggle');

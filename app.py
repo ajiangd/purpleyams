@@ -1,9 +1,3 @@
-"""YAMSmazing Cafes - Your All-in-one Map for Sips (Purple YAMS, Milestone 4).
-
-Flask web app on the shared `yamsmazing_cafes` MySQL database (Google Cloud SQL).
-Each HTTP request opens its own database connection and transaction, so many
-users in different browsers can use the app at the same time.
-"""
 import csv
 import io
 import os
@@ -18,7 +12,7 @@ from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
 from werkzeug.security import check_password_hash, generate_password_hash
 from zoneinfo import ZoneInfo
 
-try:  # optional: load settings from a .env file
+try:
     from dotenv import load_dotenv
     load_dotenv()
 except ImportError:
@@ -27,9 +21,9 @@ except ImportError:
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
-    SESSION_COOKIE_HTTPONLY=True,       # JavaScript can't read the session cookie
-    SESSION_COOKIE_SAMESITE="Lax",      # cookie isn't sent on cross-site POSTs
-    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",  # set to 1 behind HTTPS
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
     PERMANENT_SESSION_LIFETIME=60 * 60 * 8,
 )
 
@@ -39,13 +33,7 @@ MIN_PASSWORD_LEN = 8
 NYC = ZoneInfo("America/New_York")
 
 
-# ---------------------------------------------------------------- database
 def _connect(admin=False):
-    """Open a connection as the least-privileged MySQL account for this user.
-
-    Customers use DB_USER (role yams_app_customer). Signed-in admins use
-    DB_ADMIN_USER (role yams_app_admin), which may also edit cafe details.
-    """
     user = os.environ.get("DB_ADMIN_USER") if admin else os.environ.get("DB_USER")
     password = os.environ.get("DB_ADMIN_PASSWORD") if admin else os.environ.get("DB_PASSWORD")
     kwargs = dict(
@@ -56,9 +44,9 @@ def _connect(admin=False):
         autocommit=False,
         charset="utf8mb4",
     )
-    if os.environ.get("DB_SOCKET"):            # Cloud Run + Cloud SQL unix socket
+    if os.environ.get("DB_SOCKET"):
         kwargs["unix_socket"] = os.environ["DB_SOCKET"]
-    else:                                      # public IP or Cloud SQL Auth Proxy
+    else:
         kwargs["host"] = os.environ.get("DB_HOST", "127.0.0.1")
         kwargs["port"] = int(os.environ.get("DB_PORT", "3306"))
     return pymysql.connect(**kwargs)
@@ -86,7 +74,6 @@ def close_db(exc):
 
 
 def query(sql, args=(), one=False, admin=False):
-    """Run a parameterized query. Values are never pasted into SQL text."""
     with db(admin).cursor() as cur:
         cur.execute(sql, args)
         rows = cur.fetchall()
@@ -100,24 +87,22 @@ def execute(sql, args=(), admin=False):
 
 
 def db_error_message(err):
-    """Turn trigger / constraint errors into something a user can read."""
     code = err.args[0] if err.args else None
     msg = err.args[1] if len(err.args) > 1 else str(err)
-    if code == 1644:            # SIGNAL from one of our triggers
+    if code == 1644:
         return msg
-    if code == 3819:            # CHECK constraint
+    if code == 3819:
         if "CheckCafeRating" in msg:
             return "Rating must be between 0 and 5."
         if "CheckNoSelfFollow" in msg:
             return "You can't follow yourself."
-    if code == 1062:            # duplicate key
+    if code == 1062:
         return "That's already saved."
-    if code == 1142 or code == 1143:   # privilege denied by MySQL
+    if code == 1142 or code == 1143:
         return "You don't have permission to do that."
     return "Something went wrong. Please try again."
 
 
-# ---------------------------------------------------------------- security helpers
 def current_user():
     if "customer_id" not in session:
         return None
@@ -154,7 +139,6 @@ def csrf_token():
 
 @app.before_request
 def check_csrf():
-    """Every form POST must carry the token that was put in the page we served."""
     if request.method == "POST":
         sent = request.form.get("_csrf") or request.headers.get("X-CSRF-Token")
         if not sent or not secrets.compare_digest(sent, session.get("_csrf", "")):
@@ -162,7 +146,6 @@ def check_csrf():
 
 
 def safe_next(target):
-    """Only redirect to paths on this site (prevents open redirects)."""
     if target and target.startswith("/") and not target.startswith("//"):
         return target
     return url_for("explore")
@@ -175,8 +158,6 @@ def inject_globals():
             "campuses": query("SELECT CampusID, Name FROM Campus ORDER BY CampusID")}
 
 
-# ---------------------------------------------------------------- display helpers
-# Map pins for the Explore page (looked up from each cafe's address on OpenStreetMap).
 CAFE_COORDS = {
     1: (40.72979, -73.99787), 2: (40.72961, -73.99635), 3: (40.72968, -73.99880),
     4: (40.73063, -73.99514), 5: (40.73280, -73.99797), 6: (40.72998, -73.99959),
@@ -189,7 +170,6 @@ PHOTO_DIR = os.path.join(app.static_folder, "img", "cafes")
 
 
 def cafe_photo(cafe_id):
-    """URL of static/img/cafes/<id>.jpg (or .png/.webp) if someone added one, else None."""
     for ext in ("jpg", "jpeg", "png", "webp"):
         if os.path.exists(os.path.join(PHOTO_DIR, f"{cafe_id}.{ext}")):
             return url_for("static", filename=f"img/cafes/{cafe_id}.{ext}")
@@ -205,11 +185,10 @@ def _parse_time(text):
 
 
 def _short_time(text):
-    return re.sub(r":00\b", "", text.strip())   # "8:00 PM" -> "8 PM"
+    return re.sub(r":00\b", "", text.strip())
 
 
 def hours_status(hours):
-    """{'open': True/False/None, 'note': 'Closes at 8 PM'} from text like '7:00 AM - 8:00 PM'."""
     parts = re.split(r"\s*[-–]\s*", hours or "")
     if len(parts) != 2:
         return {"open": None, "note": hours or ""}
@@ -225,7 +204,6 @@ def hours_status(hours):
 
 @app.template_filter("short_campus")
 def short_campus(name):
-    """'NYU Tandon School of Engineering' -> 'Tandon', 'NYU Washington Square Campus' -> 'Washington Square'."""
     return re.sub(r"^NYU\s+|\s+(Campus|School of Engineering)$", "", name or "")
 
 
@@ -235,7 +213,6 @@ def initials(name):
 
 
 def decorate(rows):
-    """Add map position, photo and open/closed status to CafeOverview rows."""
     for r in rows:
         r["Lat"], r["Lng"] = CAFE_COORDS.get(r["CafeID"], (None, None))
         r["Photo"] = cafe_photo(r["CafeID"])
@@ -252,7 +229,6 @@ def security_headers(resp):
     return resp
 
 
-# ---------------------------------------------------------------- auth
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
     if request.method == "POST":
@@ -276,13 +252,12 @@ def signup():
                 flash(e, "error")
             return render_template("signup.html", name=name, email=email)
         try:
-            # Customer + Login are created in ONE transaction: both or neither.
             cid = execute("INSERT INTO Customer (Name) VALUES (%s)", (name,))
             execute("INSERT INTO Login (CustomerID, Email, Password) VALUES (%s, %s, %s)",
                     (cid, email, generate_password_hash(password)))
             db().commit()
         except pymysql.err.IntegrityError:
-            db().rollback()   # another user grabbed this email a moment ago
+            db().rollback()
             flash("An account with that email already exists.", "error")
             return render_template("signup.html", name=name, email=email)
         _start_session(cid, name, email)
@@ -303,14 +278,13 @@ def login():
             _start_session(row["CustomerID"], row["Name"], email)
             flash(f"Welcome back, {row['Name']}!", "success")
             return redirect(safe_next(request.args.get("next")))
-        # Same message whether the email or the password was wrong.
         flash("Incorrect email or password.", "error")
         return render_template("login.html", email=email)
     return render_template("login.html")
 
 
 def _start_session(customer_id, name, email):
-    session.clear()                         # drop any pre-login session data
+    session.clear()
     session.permanent = True
     session["customer_id"] = customer_id
     session["name"] = name
@@ -325,7 +299,6 @@ def logout():
     return redirect(url_for("home"))
 
 
-# ---------------------------------------------------------------- browse
 SORTS = {
     "rating": "Rating IS NULL, Rating DESC, Name",
     "name": "Name",
@@ -356,7 +329,7 @@ def search_cafes(args):
         where.append("Outlets = 1")
     if args.get("vegan") == "1":
         where.append("HasVegan = 1")
-    if args.get("work") == "1":                      # "Great for work" chip
+    if args.get("work") == "1":
         where.append("Wifi = 1 AND Outlets = 1")
     try:
         min_rating = float(args.get("min_rating") or 0)
@@ -370,7 +343,7 @@ def search_cafes(args):
             where.append("MinDrinkPrice <= %s"); params.append(max_price)
     except ValueError:
         pass
-    order = SORTS.get(args.get("sort"), SORTS["rating"])   # whitelist, never user text
+    order = SORTS.get(args.get("sort"), SORTS["rating"])
     sql = "SELECT * FROM CafeOverview"
     if where:
         sql += " WHERE " + " AND ".join(where)
@@ -381,7 +354,7 @@ def search_cafes(args):
         r["MinDrinkPrice"] = float(r["MinDrinkPrice"]) if r["MinDrinkPrice"] is not None else None
         r["Wifi"], r["Outlets"], r["HasVegan"] = bool(r["Wifi"]), bool(r["Outlets"]), bool(r["HasVegan"])
     decorate(rows)
-    if args.get("open") == "1":                      # "Open now" chip (computed from the hours text)
+    if args.get("open") == "1":
         rows = [r for r in rows if r["OpenNow"]]
     return rows
 
@@ -403,7 +376,7 @@ def home():
 @app.route("/explore")
 def explore():
     args = request.args.to_dict()
-    args.setdefault("campus", "1")          # the design opens on Main Campus
+    args.setdefault("campus", "1")
     return render_template("explore.html", cafes=search_cafes(args), args=args)
 
 
@@ -417,7 +390,6 @@ def about():
 
 @app.route("/api/cafes")
 def api_cafes():
-    """JSON used by the Explore page to update results as filters change."""
     return jsonify(search_cafes(request.args))
 
 
@@ -434,7 +406,6 @@ def _csv_response(rows, cols, filename):
     w = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore")
     w.writeheader()
     for r in rows:
-        # Guard against spreadsheet formula injection in text cells.
         w.writerow({k: ("'" + v if isinstance(v, str) and v[:1] in "=+-@" else v)
                     for k, v in r.items()})
     return Response(buf.getvalue(), mimetype="text/csv",
@@ -469,7 +440,6 @@ def cafe(cafe_id):
                            status=status, today=date.today().isoformat())
 
 
-# ---------------------------------------------------------------- saved lists (add / delete)
 def _cafe_action(cafe_id, sql, args, ok_msg):
     if not query("SELECT 1 FROM Cafes WHERE CafeID=%s", (cafe_id,), one=True):
         abort(404)
@@ -486,7 +456,6 @@ def _cafe_action(cafe_id, sql, args, ok_msg):
 @app.route("/cafe/<int:cafe_id>/want", methods=["POST"])
 @login_required
 def want_add(cafe_id):
-    # Trigger BlockWantToTryIfVisited rejects cafes the user already visited.
     return _cafe_action(cafe_id, "INSERT INTO WantToTry (CustomerID, CafeID, DateAdded) VALUES (%s,%s,CURDATE())",
                         (session["customer_id"], cafe_id), "Added to your want-to-try list.")
 
@@ -501,11 +470,6 @@ def want_remove(cafe_id):
 @app.route("/cafe/<int:cafe_id>/visit", methods=["POST"])
 @login_required
 def visit_add(cafe_id):
-    """Mark visited + write the review in one transaction.
-
-    The RemoveFromWantToTry trigger (Milestone 3) deletes the cafe from the
-    user's want-to-try list automatically.
-    """
     if not query("SELECT 1 FROM Cafes WHERE CafeID=%s", (cafe_id,), one=True):
         abort(404)
     visited_on = request.form.get("date") or date.today().isoformat()
@@ -534,7 +498,6 @@ def visit_add(cafe_id):
 @app.route("/cafe/<int:cafe_id>/visit/remove", methods=["POST"])
 @login_required
 def visit_remove(cafe_id):
-    # Trigger RemoveFavoriteWhenUnvisited also clears the favorite.
     return _cafe_action(cafe_id, "DELETE FROM Visited WHERE CustomerID=%s AND CafeID=%s",
                         (session["customer_id"], cafe_id), "Visit removed.")
 
@@ -542,7 +505,6 @@ def visit_remove(cafe_id):
 @app.route("/cafe/<int:cafe_id>/favorite", methods=["POST"])
 @login_required
 def fav_add(cafe_id):
-    # Trigger RequireVisitBeforeFavorite enforces "favorite only if visited".
     return _cafe_action(cafe_id, "INSERT INTO VisitedFavorites (CustomerID, CafeID, SavedDate) VALUES (%s,%s,CURDATE())",
                         (session["customer_id"], cafe_id), "Added to favorites.")
 
@@ -554,12 +516,10 @@ def fav_remove(cafe_id):
                         (session["customer_id"], cafe_id), "Removed from favorites.")
 
 
-# ---------------------------------------------------------------- reviews (update / delete)
 @app.route("/cafe/<int:cafe_id>/review", methods=["POST"])
 @login_required
 def review_update(cafe_id):
     text = request.form.get("review", "").strip()[:2000]
-    # WHERE CustomerID = the signed-in user: you can only edit your own review.
     with db().cursor() as cur:
         n = cur.execute("UPDATE Review SET ReviewDescription=%s WHERE CafeID=%s AND CustomerID=%s",
                         (text or None, cafe_id, session["customer_id"]))
@@ -575,14 +535,13 @@ def review_delete(review_id):
     if not r:
         abort(404)
     if r["CustomerID"] != session["customer_id"] and not session.get("is_admin"):
-        abort(403)   # only the author (or an admin) may delete a review
+        abort(403)
     execute("DELETE FROM Review WHERE ReviewID=%s", (review_id,))
     db().commit()
     flash("Review deleted.", "success")
     return redirect(url_for("cafe", cafe_id=r["CafeID"]))
 
 
-# ---------------------------------------------------------------- saved page
 SAVED_SORTS = {"recent": "SavedOn DESC, Name", "name": "Name", "rating": "Rating IS NULL, Rating DESC, Name"}
 
 
@@ -594,7 +553,7 @@ def saved_rows(customer_id, tab, q="", sort="recent"):
     }
     if tab in parts:
         inner, params = parts[tab], [customer_id]
-    else:   # "all": each cafe once, with every list it's on
+    else:
         inner = " UNION ALL ".join(parts.values())
         params = [customer_id] * 3
         inner = f"""SELECT CafeID, MAX(SavedOn) AS SavedOn,
@@ -650,7 +609,6 @@ def saved_export(fmt):
     abort(404)
 
 
-# ---------------------------------------------------------------- people & profile
 def profile_data(customer_id):
     user = query("SELECT CustomerID, Name FROM Customer WHERE CustomerID=%s", (customer_id,), one=True)
     if not user:
@@ -664,7 +622,6 @@ def profile_data(customer_id):
     saved_all = saved_rows(customer_id, "all")
     recent = saved_all[:4]
     stats["saved"] = len(saved_all)
-    # "Preferred amenities": how many of this person's saved cafes have each one.
     amenities = [
         ("wifi", "Reliable Wi-Fi", sum(1 for c in saved_all if c["Wifi"])),
         ("outlet", "Power outlets", sum(1 for c in saved_all if c["Outlets"])),
@@ -700,7 +657,6 @@ def user_profile(customer_id):
         return redirect(url_for("profile"))
     i_follow = query("SELECT 1 FROM Follow WHERE FollowerID=%s AND FollowingID=%s",
                      (session["customer_id"], customer_id), one=True)
-    # Note: other users' emails are never shown.
     return render_template("profile.html", own=False, i_follow=bool(i_follow),
                            **profile_data(customer_id))
 
@@ -717,7 +673,7 @@ def people():
     params = [me, me]
     if q:
         sql += " AND c.Name LIKE %s"; params.append(f"%{q}%")
-    sql += " ORDER BY SUBSTRING_INDEX(c.Name, ' ', -1), c.Name"   # A to Z by last name
+    sql += " ORDER BY SUBSTRING_INDEX(c.Name, ' ', -1), c.Name"
     return render_template("people.html", people=query(sql, params), q=q)
 
 
@@ -790,7 +746,6 @@ def profile_delete():
     if not _password_ok(request.form.get("password", "")):
         flash("Password is incorrect. Your account was not deleted.", "error")
         return redirect(url_for("profile"))
-    # The app's DB account has no DELETE on Customer/Login; it may only call this procedure.
     with db().cursor() as cur:
         cur.callproc("DeleteCustomerAccount", (session["customer_id"],))
     db().commit()
@@ -799,7 +754,6 @@ def profile_delete():
     return redirect(url_for("home"))
 
 
-# ---------------------------------------------------------------- admin
 @app.route("/admin/cafe/<int:cafe_id>", methods=["GET", "POST"])
 @admin_required
 def admin_cafe(cafe_id):
@@ -827,7 +781,7 @@ def admin_cafe(cafe_id):
             flash("Cafe updated.", "success")
             return redirect(url_for("cafe", cafe_id=cafe_id))
         except pymysql.err.MySQLError as e:
-            db(admin=True).rollback()   # CHECK (Rating 0-5) violations land here
+            db(admin=True).rollback()
             flash(db_error_message(e), "error")
             c = {**c, "Rating": rating}
     drinks = query("""SELECT d.* FROM Drink d JOIN Menu m ON m.MenuID=d.MenuID WHERE m.CafeID=%s""",

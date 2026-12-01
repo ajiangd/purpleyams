@@ -1,10 +1,7 @@
-{# Shared pieces used by every page. Import with: {% import "_ui.html" as ui with context %} #}
-
 {% macro icon(name, cls="") -%}
 <svg class="i {{ cls }}" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#{{ name }}"/></svg>
 {%- endmacro %}
 
-{# A café photo from static/img/cafes/<CafeID>.jpg, or a soft placeholder. #}
 {% macro photo(c, cls="") -%}
 {% set src = (c.Photo if c.Photo is defined else None) or cafe_photo(c.CafeID) %}
 {% if src %}<div class="photo {{ cls }}" style="background-image:url('{{ src }}')" role="img" aria-label="{{ c.Name }}"></div>
@@ -13,7 +10,6 @@
 
 {% macro city(c) %}{{ c.Address.split(', ')[1] if c.Address and ', ' in c.Address else c.CampusName }}{% endmacro %}
 
-{# Saved-page card (also the Explore list view). #}
 {% macro card(c) -%}
 {% set lists = (c.List or '').split(', ') %}
 <a class="card" href="{{ url_for('cafe', cafe_id=c.CafeID) }}">
@@ -43,7 +39,6 @@
 </a>
 {%- endmacro %}
 
-{# Home "Popular Near You" card: photo, name, green amenity icons. #}
 {% macro mini(c) -%}
 <a class="mini" href="{{ url_for('cafe', cafe_id=c.CafeID) }}">
   {{ photo(c) }}
@@ -59,7 +54,6 @@
 </a>
 {%- endmacro %}
 
-{# Profile "Saved cafes" card: photo, name, "WiFi • Coffee • Power". #}
 {% macro mini_small(c) -%}
 {% set bits = [] %}
 {% if c.Wifi %}{% set _ = bits.append('WiFi') %}{% endif %}
