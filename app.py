@@ -1,11 +1,17 @@
 import csv
 import io
+import json
 import os
 import re
 import secrets
+import ssl
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from functools import wraps
 
+import certifi
 import pymysql
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
                    render_template, request, session, url_for)
@@ -18,7 +24,7 @@ try:
 except ImportError:
     pass
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="public/static")
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
     SESSION_COOKIE_HTTPONLY=True,
@@ -33,6 +39,24 @@ MIN_PASSWORD_LEN = 8
 NYC = ZoneInfo("America/New_York")
 
 
+_connector = None
+
+
+def _cloud_sql_connector():
+    global _connector
+    if _connector is None:
+        import json
+        from google.cloud.sql.connector import Connector
+        creds = None
+        if os.environ.get("GOOGLE_CREDENTIALS_JSON"):
+            from google.oauth2 import service_account
+            creds = service_account.Credentials.from_service_account_info(
+                json.loads(os.environ["GOOGLE_CREDENTIALS_JSON"]),
+                scopes=["https://www.googleapis.com/auth/cloud-platform"])
+        _connector = Connector(credentials=creds, refresh_strategy="lazy")
+    return _connector
+
+
 def _connect(admin=False):
     user = os.environ.get("DB_ADMIN_USER") if admin else os.environ.get("DB_USER")
     password = os.environ.get("DB_ADMIN_PASSWORD") if admin else os.environ.get("DB_PASSWORD")
@@ -44,6 +68,10 @@ def _connect(admin=False):
         autocommit=False,
         charset="utf8mb4",
     )
+    if os.environ.get("INSTANCE_CONNECTION_NAME"):
+        return _cloud_sql_connector().connect(
+            os.environ["INSTANCE_CONNECTION_NAME"], "pymysql",
+            user=kwargs.pop("user"), password=kwargs.pop("password"), db=kwargs.pop("database"), **kwargs)
     if os.environ.get("DB_SOCKET"):
         kwargs["unix_socket"] = os.environ["DB_SOCKET"]
     else:
@@ -153,7 +181,7 @@ def safe_next(target):
 
 @app.context_processor
 def inject_globals():
-    return {"me": current_user(), "csrf_token": csrf_token, "cafe_photo": cafe_photo,
+    return {"me": current_user(), "csrf_token": csrf_token, "cafe_photo": cafe_photo, "local_photo": local_photo,
             "hours_status": hours_status, "initials": initials,
             "campuses": query("SELECT CampusID, Name FROM Campus ORDER BY CampusID")}
 
@@ -167,13 +195,78 @@ CAFE_COORDS = {
     16: (40.69268, -73.98710), 17: (40.68963, -73.98820),
 }
 PHOTO_DIR = os.path.join(app.static_folder, "img", "cafes")
+PLACES_KEY = os.environ.get("GOOGLE_PLACES_API_KEY")
+PHOTO_TTL = 6 * 3600
+_photo_cache = {}
+_ssl = ssl.create_default_context(cafile=certifi.where())
+
+
+def local_photo(name):
+    for ext in ("jpg", "jpeg", "png", "webp"):
+        if os.path.exists(os.path.join(PHOTO_DIR, f"{name}.{ext}")):
+            return url_for("static", filename=f"img/cafes/{name}.{ext}")
+    return None
+
+
+def _places_get(url, body=None, mask=None):
+    headers = {"X-Goog-Api-Key": PLACES_KEY}
+    if body is not None:
+        headers.update({"Content-Type": "application/json", "X-Goog-FieldMask": mask})
+        body = json.dumps(body).encode()
+    req = urllib.request.Request(url, data=body, headers=headers)
+    with urllib.request.urlopen(req, timeout=6, context=_ssl) as r:
+        return json.load(r)
+
+
+def _fetch_place_photo(name, address):
+    found = _places_get("https://places.googleapis.com/v1/places:searchText",
+                        {"textQuery": f"{name}, {address}", "pageSize": 1}, "places.photos")
+    places = found.get("places") or []
+    photos = places[0].get("photos") if places else None
+    if not photos:
+        return None
+    ph = photos[0]
+    media = _places_get(f"https://places.googleapis.com/v1/{ph['name']}/media?maxWidthPx=1000&skipHttpRedirect=true")
+    author = (ph.get("authorAttributions") or [{}])[0]
+    return {"url": media["photoUri"], "author": author.get("displayName"), "author_uri": author.get("uri")}
+
+
+def _cached_place_photo(cafe_id, name, address):
+    hit = _photo_cache.get(cafe_id)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    try:
+        info = _fetch_place_photo(name, address)
+        ttl = PHOTO_TTL
+    except Exception as e:
+        app.logger.warning("Places photo failed for cafe %s: %s", cafe_id, e)
+        info, ttl = None, 300
+    _photo_cache[cafe_id] = (time.time() + ttl, info)
+    return info
+
+
+def load_photos(rows):
+    out = {}
+    todo = []
+    for r in rows:
+        local = local_photo(r["CafeID"])
+        if local:
+            out[r["CafeID"]] = {"url": local, "author": None, "author_uri": None}
+        elif PLACES_KEY and r.get("Name") and r.get("Address"):
+            todo.append(r)
+    if todo:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for r, info in zip(todo, pool.map(lambda r: _cached_place_photo(r["CafeID"], r["Name"], r["Address"]), todo)):
+                out[r["CafeID"]] = info
+    return out
 
 
 def cafe_photo(cafe_id):
-    for ext in ("jpg", "jpeg", "png", "webp"):
-        if os.path.exists(os.path.join(PHOTO_DIR, f"{cafe_id}.{ext}")):
-            return url_for("static", filename=f"img/cafes/{cafe_id}.{ext}")
-    return None
+    local = local_photo(cafe_id)
+    if local or not PLACES_KEY:
+        return {"url": local, "author": None, "author_uri": None} if local else None
+    row = query("SELECT CafeID, Name, Address FROM Cafes WHERE CafeID=%s", (cafe_id,), one=True)
+    return load_photos([row]).get(cafe_id) if row else None
 
 
 def _parse_time(text):
@@ -213,9 +306,10 @@ def initials(name):
 
 
 def decorate(rows):
+    photos = load_photos(rows)
     for r in rows:
         r["Lat"], r["Lng"] = CAFE_COORDS.get(r["CafeID"], (None, None))
-        r["Photo"] = cafe_photo(r["CafeID"])
+        r["Photo"] = photos.get(r["CafeID"])
         st = hours_status(r.get("OperatingHrs"))
         r["OpenNow"], r["HoursNote"] = st["open"], st["note"]
     return rows

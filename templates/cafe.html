@@ -11,7 +11,7 @@
 
 <a href="{{ url_for('explore') }}" class="back">{{ ui.icon('arrow-left', 'sm') }} Back to Explore</a>
 <section class="panel cafe-top">
-  {{ ui.photo(c) }}
+  {{ ui.photo(c, link=True) }}
   <div>
     <span class="eyebrow">Café · {{ c.CampusName|short_campus }}</span>
     <h1>{{ c.Name }}</h1>

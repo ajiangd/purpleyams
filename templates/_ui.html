@@ -2,9 +2,11 @@
 <svg class="i {{ cls }}" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#{{ name }}"/></svg>
 {%- endmacro %}
 
-{% macro photo(c, cls="") -%}
-{% set src = (c.Photo if c.Photo is defined else None) or cafe_photo(c.CafeID) %}
-{% if src %}<div class="photo {{ cls }}" style="background-image:url('{{ src }}')" role="img" aria-label="{{ c.Name }}"></div>
+{% macro photo(c, cls="", link=False) -%}
+{% set p = c.Photo if c.Photo is defined else cafe_photo(c.CafeID) %}
+{% if p and p.url %}<div class="photo {{ cls }}" style="background-image:url('{{ p.url }}')" role="img" aria-label="{{ c.Name }}">
+{%- if p.author %}{% if link and p.author_uri %}<a class="credit" href="{{ p.author_uri }}" target="_blank" rel="noopener">Photo: {{ p.author }} · Google</a>{% else %}<span class="credit">Photo: {{ p.author }} · Google</span>{% endif %}{% endif -%}
+</div>
 {% else %}<div class="photo ph {{ cls }}" role="img" aria-label="{{ c.Name }}">{{ icon('coffee') }}</div>{% endif %}
 {%- endmacro %}
 

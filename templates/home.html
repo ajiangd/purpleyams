@@ -6,7 +6,7 @@
     <p>Discover cafes with the amenities you need. Whether you're looking for a quiet spot with reliable WiFi or a cozy corner with plenty of seating, we've got you covered.</p>
     <a class="btn deep" href="{{ url_for('explore') }}">Start Exploring</a>
   </div>
-  <div class="hero-photo">{{ ui.photo({'CafeID': 0, 'Name': 'A bright café with big windows and plants', 'Photo': cafe_photo('hero')}) }}</div>
+  <div class="hero-photo">{{ ui.photo({'CafeID': 0, 'Name': 'A bright café with big windows and plants', 'Photo': {'url': local_photo('hero')}}) }}</div>
 </section>
 
 <section>

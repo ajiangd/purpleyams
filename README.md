@@ -6,7 +6,7 @@ A Flask web app for finding cafés near NYU Washington Square and NYU Tandon. It
 | Path | What it is |
 |---|---|
 | `app.py` | The whole Flask application (routes, SQL, security) |
-| `templates/`, `static/` | HTML pages, CSS, and the JavaScript for the Explore page |
+| `templates/`, `public/static/` | HTML pages, CSS, and the JavaScript for the Explore page |
 | `sql/01_schema_and_data.sql` | Milestone 3 dump: 12 tables, sample data, `CheckCafeRating`, `RemoveFromWantToTry` |
 | `sql/02_migration.sql` | Milestone 4 additions: auto-increment IDs, unique/check constraints, 3 triggers, `CafeOverview` view, `DeleteCustomerAccount` procedure |
 | `sql/03_security.sql` | Roles, users, GRANT/REVOKE (database-level security) |
@@ -15,7 +15,7 @@ A Flask web app for finding cafés near NYU Washington Square and NYU Tandon. It
 
 ## Where things are hosted
 * **Database:** Google Cloud SQL for MySQL 8.4, database `yamsmazing_cafes`. One shared instance, so every user and every copy of the app reads and writes the same data.
-* **App:** a Python 3.10+ Flask app. You can run it on any laptop with `python app.py` or gunicorn, or deploy it to Google Cloud Run (step 6). Every copy connects to the same Cloud SQL database.
+* **App:** a Python 3.10+ Flask app. You can run it on any laptop with `python app.py` or gunicorn, or deploy it to Vercel (step 6). Every copy connects to the same Cloud SQL database.
 
 ## Deploy and run
 
@@ -58,19 +58,31 @@ Any email listed in `ADMIN_EMAILS` gets the admin view (for example, `student10@
 
 **Testing several users at once:** open the app in Chrome, Firefox and a private window, and log in as a different user in each. Each browser has its own session, and all of them share the one Cloud SQL database.
 
-### 6. Optional: deploy to Cloud Run
-```bash
-gcloud run deploy yams --source . --region us-east1 --allow-unauthenticated \
-  --add-cloudsql-instances PROJECT:REGION:INSTANCE \
-  --set-env-vars DB_SOCKET=/cloudsql/PROJECT:REGION:INSTANCE,DB_NAME=yamsmazing_cafes,DB_USER=yams_web,DB_ADMIN_USER=yams_web_admin,ADMIN_EMAILS=student10@example.com,SESSION_COOKIE_SECURE=1 \
-  --set-env-vars DB_PASSWORD=...,DB_ADMIN_PASSWORD=...,SECRET_KEY=...
-```
-Cloud Run starts the app with the `Procfile` (gunicorn).
+### 6. Deploy to Vercel
+Vercel runs `app.py` as a serverless function and serves `public/` from its CDN. It reaches Cloud SQL through the Cloud SQL Python Connector, so no IP needs to be authorized.
+
+1. In Google Cloud: IAM & Admin → Service Accounts → create one with the **Cloud SQL Client** role → Keys → Add key → JSON. Make sure the **Cloud SQL Admin API** is enabled.
+2. In Vercel: Add New → Project → import the GitHub repo (framework preset: Flask).
+3. Add these environment variables before deploying:
+
+| Name | Value |
+|---|---|
+| `INSTANCE_CONNECTION_NAME` | `PROJECT:REGION:INSTANCE` (instance Overview page) |
+| `GOOGLE_CREDENTIALS_JSON` | the entire contents of the JSON key file |
+| `DB_NAME` | `yamsmazing_cafes` |
+| `DB_USER`, `DB_PASSWORD` | `yams_web` and its password |
+| `DB_ADMIN_USER`, `DB_ADMIN_PASSWORD` | `yams_web_admin` and its password |
+| `SECRET_KEY` | a long random string |
+| `ADMIN_EMAILS` | `student10@example.com` |
+| `SESSION_COOKIE_SECURE` | `1` |
+| `GOOGLE_PLACES_API_KEY` | Places API key, for café photos |
+
+4. Deploy. Every push to `main` redeploys.
 
 ## Design
 The UI follows the team's Figma designs (Login, Home, Explore, Saved, Profile).
-* **Styles:** `static/style.css` (colors and fonts are variables at the top); icons in `static/icons.svg`; logo in `static/logo.png`.
-* **Photos:** `static/img/cafes/<CafeID>.jpg` and `hero.jpg`, cropped from the Figma mockups. Replace any of them with a real photo of that café (same file name) whenever you have one.
+* **Styles:** `public/static/style.css` (colors and fonts are variables at the top); icons in `public/static/icons.svg`; logo in `public/static/logo.png`.
+* **Photos:** each café's photo comes from Google Places (set `GOOGLE_PLACES_API_KEY`), with the photographer credited on the photo as Google requires. To use your own photo instead, add `public/static/img/cafes/<CafeID>.jpg`. `hero.jpg` is the Home page photo.
 * **Explore map:** Leaflet with Esri's light-gray basemap. Pin positions are in `CAFE_COORDS` in `app.py`; add an entry when you add a café.
 
 ## Features

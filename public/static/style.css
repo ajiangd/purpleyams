@@ -96,6 +96,8 @@ label input,label textarea,label select{margin-top:6px;font-weight:400}
 .count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:var(--lav-pill);color:var(--violet-ink);font-size:.75rem;font-weight:600}
 
 .photo{position:relative;background:var(--lav-pill) center/cover no-repeat}
+.photo .credit{position:absolute;right:8px;bottom:8px;max-width:calc(100% - 16px);padding:2px 8px;border-radius:999px;background:rgba(20,16,36,.55);color:#fff;font-size:11px;line-height:1.5;text-decoration:none}
+.photo a.credit:hover{text-decoration:underline}
 .photo.ph{display:grid;place-items:center;color:var(--soft);background:linear-gradient(135deg,#efeafc,#e2d9fa)}
 .photo.ph .i{width:40px;height:40px;stroke-width:1.5}
 

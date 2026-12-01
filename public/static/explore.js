@@ -20,8 +20,12 @@
   const icon = (name, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="${SPRITE}#${name}"/></svg>`;
   const campusName = (c) => String(c.CampusName || '').replace(/^NYU\s+|\s+(Campus|School of Engineering)$/g, '');
   const city = (c) => (c.Address || '').split(', ')[1] || campusName(c);
-  const photo = (c) => c.Photo
-    ? `<div class="photo" style="background-image:url('${encodeURI(c.Photo)}')" role="img" aria-label="${esc(c.Name)}"></div>`
+  const credit = (p, link) => !p.author ? ''
+    : link && p.author_uri
+      ? `<a class="credit" href="${esc(p.author_uri)}" target="_blank" rel="noopener">Photo: ${esc(p.author)} · Google</a>`
+      : `<span class="credit">Photo: ${esc(p.author)} · Google</span>`;
+  const photo = (c, link = false) => c.Photo && c.Photo.url
+    ? `<div class="photo" style="background-image:url('${encodeURI(c.Photo.url)}')" role="img" aria-label="${esc(c.Name)}">${credit(c.Photo, link)}</div>`
     : `<div class="photo ph" role="img" aria-label="${esc(c.Name)}">${icon('coffee')}</div>`;
   const campusId = () => (form.querySelector('input[name="campus"]:checked') || {}).value || '1';
 
@@ -75,7 +79,7 @@
            <input type="hidden" name="_csrf" value="${esc(csrf)}"><input type="hidden" name="back" value="${esc(location.pathname + location.search)}">
            <button class="round" title="Save to want-to-try" aria-label="Save to want-to-try">${icon('bookmark', 'lg')}</button></form>`
       : `<a class="round" href="/login?next=/explore" title="Log in to save" aria-label="Log in to save">${icon('bookmark', 'lg')}</a>`;
-    return `<div style="position:relative">${photo(c)}
+    return `<div style="position:relative">${photo(c, true)}
         ${c.Rating !== null && c.Rating >= 4.5 ? `<span class="fav-badge">${icon('sparkle', 'sm')} Neighborhood favorite</span>` : ''}
         <button class="close" type="button" aria-label="Close">${icon('x', 'lg')}</button></div>
       <div class="body">
